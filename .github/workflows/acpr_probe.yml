@@ -1,0 +1,32 @@
+name: Official MATLAB comm.ACPR Exact Formula Probe
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  probe-comm-acpr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out probe scripts (zero private data)
+        uses: actions/checkout@v4
+
+      - name: Set up official MATLAB + Communications Toolbox (Free on Public Repo)
+        uses: matlab-actions/setup-matlab@v3
+        with:
+          release: latest
+          products: |
+            Communications_Toolbox
+            Signal_Processing_Toolbox
+
+      - name: Run synthetic comm.ACPR formula probe
+        uses: matlab-actions/run-command@v2
+        with:
+          command: probe_comm_acpr
+
+      - name: Upload probe_output.json artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: matlab-comm-acpr-probe-output
+          path: probe_output.json
