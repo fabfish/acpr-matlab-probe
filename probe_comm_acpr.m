@@ -1,6 +1,6 @@
 function probe_comm_acpr()
 % Deterministic synthetic-signal probe for comm.ACPR (zero proprietary waveform data).
-% Generates identical IEEE-754 double complex signals as match_probe_python.py.
+% Keep phase convention and probe_revision in sync with match_probe_python.py.
 
 Fs = 368.64e6;
 BW = 4.5e6;
@@ -13,6 +13,7 @@ cases = {
 };
 
 out = struct();
+out.probe_revision = 2;
 out.matlab_version = version;
 out.matlab_release = version('-release');
 
@@ -41,6 +42,11 @@ for c = 1:numel(cases)
     cfg = cases{c};
     x = build_synthetic_signal(cfg.N, Fs, cfg.MF, cfg.AF, BW, cfg.mode);
     [acpr_dbc, main_dbm, adj_dbm] = ACPR_Calc(x, Fs, cfg.MF, cfg.AF, BW, BW);
+    if cfg.mode == 1
+        % Allow for finite-record leakage at the two non-bin-centred tones.
+        assert(max(abs(acpr_dbc(:) - [-30; -40])) < 0.01, ...
+            'Three-tone reference powers differ from the expected -30/-40 dBc.');
+    end
     [acpr_scaled, main_scaled, adj_scaled] = ACPR_Calc(x * 10000.0, Fs, cfg.MF, cfg.AF, BW, BW);
 
     r = struct();
@@ -76,10 +82,10 @@ function x = build_synthetic_signal(N, Fs, MF, AF, BW, mode)
 n = (0:(N-1)).';
 t = n / Fs;
 if mode == 1
-    % Exact 3-tone (-30 dBc and -40 dBc)
+    % Offsets in radians change phase only. Tone powers are -30 and -40 dBc.
     x = exp(1j * 2 * pi * MF * t) ...
-      + sqrt(1e-3) * exp(1j * 2 * pi * (MF + AF(1)) * t + 0.3) ...
-      + sqrt(1e-4) * exp(1j * 2 * pi * (MF + AF(2)) * t - 0.7);
+      + sqrt(1e-3) * exp(1j * (2 * pi * (MF + AF(1)) * t + 0.3)) ...
+      + sqrt(1e-4) * exp(1j * (2 * pi * (MF + AF(2)) * t - 0.7));
 elseif mode == 2 || mode == 3
     % Dense deterministic multi-tone across main + adjacent windows + out-of-band floor
     x = zeros(N, 1);
